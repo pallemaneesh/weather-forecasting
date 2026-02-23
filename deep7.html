@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather Forecast</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.1/moment.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-moment"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            font-family: 'Poppins', sans-serif;
+            box-sizing: border-box;
+        }
+        body {
+            background: url('back.jpg') no-repeat center center fixed;
+            background-size: cover;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            flex-direction: column;
+            color: white;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(15px);
+            border-radius: 15px;
+            padding: 30px;
+            width: 80%;
+            max-width: 900px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(255, 255, 255, 0.2);
+        }
+        .search-bar {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+        .search-bar input {
+            padding: 12px;
+            width: 70%;
+            border: none;
+            border-radius: 25px;
+            font-size: 16px;
+            text-align: center;
+            outline: none;
+            transition: 0.3s ease-in-out;
+        }
+        .search-bar button {
+            padding: 12px;
+            border: none;
+            border-radius: 25px;
+            margin-left: 10px;
+            font-size: 16px;
+            background-color: #ff6f61;
+            color: white;
+            cursor: pointer;
+            transition: 0.3s ease-in-out;
+        }
+        .weather-cards {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 20px;
+        }
+        .card {
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            width: 150px;
+            cursor: pointer;
+            transition: transform 0.3s ease, background 0.3s ease;
+            box-shadow: 0 5px 15px rgba(255, 255, 255, 0.1);
+            animation: fadeIn 1s ease-in-out;
+        }
+        .card:hover {
+            transform: scale(1.1);
+            box-shadow: 0 5px 25px rgba(255, 255, 255, 0.3);
+        }
+        .humidity { background: #3498db; }
+        .wind { background: #2ecc71; }
+        .pressure { background: #e74c3c; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .chart-container {
+            margin-top: 30px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="search-bar">
+            <input type="text" id="city" placeholder="Enter city name...">
+            <button onclick="fetchData()">Search</button>
+        </div>
+        <div class="weather-info" id="weather-info">Enter a city to see the weather</div>
+        <div class="weather-cards">
+            <div class="card humidity" id="humidity" onclick="displayChart('humidity')">Humidity: --%</div>
+            <div class="card wind" id="wind" onclick="displayChart('wind')">Wind Speed: -- km/h</div>
+            <div class="card pressure" id="pressure" onclick="displayChart('pressure')">Pressure: -- hPa</div>
+        </div>
+        <div class="chart-container">
+            <canvas id="chart"></canvas>
+        </div>
+    </div>
+    <script>
+        const apiKey = "961b9bbbbd20811e513270fd35cebf86";
+        let forecastData = null;
+        let myChart = null;
+        
+        async function fetchData() {
+            const city = document.getElementById("city").value.trim();
+            if (!city) return;
+            const url = `https://api.openweathermap.org/data/2.5/forecast?q=${city}&appid=${apiKey}&units=metric`;
+            try {
+                const response = await fetch(url);
+                forecastData = await response.json();
+                displayWeather(forecastData);
+            } catch (error) {
+                console.log("Error: " + error);
+            }
+        }
+
+        function displayWeather(data) {
+            const temp = data.list[0].main.temp.toFixed(1);
+            const humidity = data.list[0].main.humidity;
+            const windSpeed = data.list[0].wind.speed.toFixed(1);
+            const pressure = data.list[0].main.pressure;
+            
+            document.getElementById("weather-info").innerText = `${temp}°C - ${data.list[0].weather[0].description}`;
+            document.getElementById("humidity").innerText = `Humidity: ${humidity}%`;
+            document.getElementById("wind").innerText = `Wind Speed: ${windSpeed} km/h`;
+            document.getElementById("pressure").innerText = `Pressure: ${pressure} hPa`;
+        }
+
+        function displayChart(type) {
+            if (!forecastData) return;
+            let dataPoints = [];
+            let label = "";
+            if (type === 'humidity') {
+                dataPoints = forecastData.list.map(item => item.main.humidity);
+                label = 'Humidity (%)';
+            } else if (type === 'wind') {
+                dataPoints = forecastData.list.map(item => item.wind.speed);
+                label = 'Wind Speed (km/h)';
+            } else if (type === 'pressure') {
+                dataPoints = forecastData.list.map(item => item.main.pressure);
+                label = 'Pressure (hPa)';
+            }
+            
+            const timestamps = forecastData.list.map(item => new Date(item.dt * 1000));
+            document.querySelector(".chart-container").style.display = "block";
+            const ctx = document.getElementById('chart').getContext('2d');
+            if (myChart) myChart.destroy();
+            myChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: timestamps,
+                    datasets: [{
+                        label: label,
+                        data: dataPoints,
+                        borderColor: "black",
+                        fill: false,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                }
+            });
+        }
+    </script>
+</body>
+</html>
